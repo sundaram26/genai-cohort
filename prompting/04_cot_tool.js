@@ -1,14 +1,20 @@
-import { OpenAI } from 'openai';
-import axios from 'axios';
-import { exec } from 'child_process';
+import "dotenv/config";
+import { OpenAI } from "openai";
+import axios from "axios";
+import { exec } from "child_process";
 
 const client = new OpenAI({
-  apiKey: '',
+  apiKey: process.env.OPENAI_API_KEY
 });
+
+// const client = new OpenAI({
+//   baseURL: "http://localhost:11434/v1/",
+//   apiKey: "ollama", // required but ignored
+// });
 
 async function getWeatherData(cityName) {
   const url = `https://wttr.in/${cityName.toLowerCase()}?format=%C+%t`;
-  const response = await axios.get(url, { responseType: 'text' });
+  const response = await axios.get(url, { responseType: "text" });
   return JSON.stringify({ cityName, weatherInfo: response.data });
 }
 
@@ -84,58 +90,58 @@ const SYSTEM_PROMPT = `
 
 `;
 
-const MESSAGES_DB = [{ role: 'system', content: SYSTEM_PROMPT }];
+const MESSAGES_DB = [{ role: "system", content: SYSTEM_PROMPT }];
 
-async function main(prompt = '') {
-  MESSAGES_DB.push({ role: 'user', content: prompt });
+async function main(prompt = "") {
+  MESSAGES_DB.push({ role: "user", content: prompt });
 
   while (true) {
     const result = await client.chat.completions.create({
-      model: 'gpt-4o',
+      model: "gpt-4o",
       messages: MESSAGES_DB,
     });
 
     const rawResult = result.choices[0].message.content;
     const parsedResult = JSON.parse(rawResult);
 
-    MESSAGES_DB.push({ role: 'assistant', content: rawResult });
+    MESSAGES_DB.push({ role: "assistant", content: rawResult });
 
     console.log(`🤖 (${parsedResult.step}): ${parsedResult.text}`);
 
-    if (parsedResult.step.toLowerCase() === 'output') break;
+    if (parsedResult.step.toLowerCase() === "output") break;
 
-    if (parsedResult.step.toUpperCase() === 'TOOL_REQUEST') {
+    if (parsedResult.step.toUpperCase() === "TOOL_REQUEST") {
       const { functionName, input } = parsedResult;
 
       switch (functionName) {
-        case 'executeCommandOnCli': {
+        case "executeCommandOnCli": {
           try {
             const toolResult = await executeCommandOnCli(input);
             console.log(`🛠️(${functionName}):${input}`, toolResult);
             MESSAGES_DB.push({
-              role: 'developer',
+              role: "developer",
               content: JSON.stringify({
-                step: 'TOOL_OUTPUT',
+                step: "TOOL_OUTPUT",
                 output: toolResult,
               }),
             });
           } catch (error) {
             MESSAGES_DB.push({
-              role: 'developer',
-              content: JSON.stringify({ status: 'error', error }),
+              role: "developer",
+              content: JSON.stringify({ status: "error", error }),
             });
           }
 
           continue;
         }
-        case 'getWeatherData':
+        case "getWeatherData":
           {
             const toolResult = await getWeatherData(input);
             console.log(`🛠️(${functionName}):${input}`, toolResult);
             MESSAGES_DB.push({
-              role: 'developer',
+              role: "developer",
               content: JSON.stringify({
-                step: 'TOOL_OUTPUT',
+                step: "TOOL_OUTPUT",
                 output: toolResult,
               }),
             });
@@ -156,5 +162,5 @@ async function main(prompt = '') {
 // );
 
 main(
-  'Build a funny functional design working TODO application and run on browser and store all files on todo folder',
+  "Build a simple calculator in html, css and js which can do basic operations like addition, subtraction, multiplication and division. The calculator should have a simple UI with buttons for numbers and operations. The result should be displayed on the screen when the user clicks the equals button. create new folder naming calculator and create all HTML, CSS and JS file there. Also run this on my browser",
 );
